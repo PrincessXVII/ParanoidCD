@@ -7,8 +7,10 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -56,11 +58,21 @@ public class ItemFeatureRendererMixin {
             }
         }
 
-        VertexConsumer consumer = bufferSource.getBuffer(OverlayPipeline.OVERLAY_RENDER_TYPE);
+        Set<RenderType> overlayTypes = new LinkedHashSet<>();
         for (int i = 0; i < count; i++) {
             SubmitNodeStorage.ItemSubmit submit = overlayed.get(i);
-            OverlayPipeline.renderQuads(submit.pose(), consumer, submit.quads(), colors[i]);
+            int color = colors[i];
+            for (BakedQuad quad : submit.quads()) {
+                Identifier atlas = quad.sprite().atlasLocation();
+                RenderType rt = OverlayPipeline.getRenderType(atlas);
+                overlayTypes.add(rt);
+                VertexConsumer consumer = bufferSource.getBuffer(rt);
+                OverlayPipeline.renderQuad(submit.pose(), consumer, quad, color);
+            }
         }
-        bufferSource.endBatch(OverlayPipeline.OVERLAY_RENDER_TYPE);
+
+        for (RenderType rt : overlayTypes) {
+            bufferSource.endBatch(rt);
+        }
     }
 }

@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class OverlayRenderContext {
@@ -26,14 +27,18 @@ public final class OverlayRenderContext {
         if (!cfg.enabled || !shouldRenderInContext(ctx, cfg)) {
             return 0;
         }
-        if (!WeaponDetector.isTrackedWeapon(stack)) {
+
+        if (CooldownTracker.isOnCooldown(stack)) {
+            if (WeaponDetector.hasCustomModel(stack) || WeaponDetector.isTrackedWeapon(stack)) {
+                int alpha = Math.round(cfg.cooldownOpacity * 255.0f);
+                if (alpha <= 0) return 0;
+                return (alpha << 24) | RED_RGB;
+            }
             return 0;
         }
 
-        if (CooldownTracker.isOnCooldown(stack)) {
-            int alpha = Math.round(cfg.cooldownOpacity * 255.0f);
-            if (alpha <= 0) return 0;
-            return (alpha << 24) | RED_RGB;
+        if (!WeaponDetector.isTrackedWeapon(stack)) {
+            return 0;
         }
 
         if (cfg.showReadyOverlay) {
@@ -51,8 +56,8 @@ public final class OverlayRenderContext {
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND,
                  THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND -> cfg.renderInHands;
             case GUI -> cfg.renderInGui;
-            case GROUND, FIXED, HEAD -> cfg.renderInWorld;
-            default -> cfg.renderInWorld;
+            case GROUND, FIXED -> cfg.renderInWorld;
+            default -> false;
         };
     }
 
@@ -67,7 +72,7 @@ public final class OverlayRenderContext {
         return c != null ? c : 0;
     }
 
-    public static void removeAll(java.util.List<SubmitNodeStorage.ItemSubmit> submits) {
+    public static void removeAll(List<SubmitNodeStorage.ItemSubmit> submits) {
         if (SUBMIT_COLORS.isEmpty() || submits.isEmpty()) return;
         for (SubmitNodeStorage.ItemSubmit s : submits) {
             SUBMIT_COLORS.remove(s);

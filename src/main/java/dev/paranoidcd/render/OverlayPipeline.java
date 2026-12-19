@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -15,14 +16,19 @@ import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3fc;
 
-import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class OverlayPipeline {
     public static final RenderPipeline OVERLAY_PIPELINE = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+            RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
                     .withLocation(Identifier.fromNamespaceAndPath("paranoidcd", "pipeline/cooldown_overlay"))
-                    .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-                    .withDepthTestFunction(DepthTestFunction.EQUAL_DEPTH_TEST)
+                    .withVertexShader("core/position_tex_color")
+                    .withFragmentShader(Identifier.fromNamespaceAndPath("paranoidcd", "core/cooldown_overlay"))
+                    .withSampler("Sampler0")
+                    .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+                    .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+                    .withDepthBias(-1.0f, -1.0f)
                     .withDepthWrite(false)
                     .withCull(false)
                     .withBlend(BlendFunction.TRANSLUCENT)
@@ -30,26 +36,36 @@ public final class OverlayPipeline {
                     .build()
     );
 
-    public static final RenderType OVERLAY_RENDER_TYPE = RenderType.create(
-            "paranoidcd_overlay",
-            RenderSetup.builder(OVERLAY_PIPELINE).createRenderSetup()
-    );
+    private static final Map<Identifier, RenderType> RENDER_TYPES = new ConcurrentHashMap<>();
 
     private OverlayPipeline() {
     }
 
-    public static void renderQuads(PoseStack.Pose pose, VertexConsumer consumer, List<BakedQuad> quads, int argb) {
+    public static void init() {
+    }
+
+    public static RenderType getRenderType(Identifier atlas) {
+        return RENDER_TYPES.computeIfAbsent(atlas, id -> RenderType.create(
+                "paranoidcd_overlay_" + id.getPath(),
+                RenderSetup.builder(OVERLAY_PIPELINE)
+                        .withTexture("Sampler0", id)
+                        .createRenderSetup()
+        ));
+    }
+
+    public static void renderQuad(PoseStack.Pose pose, VertexConsumer consumer, BakedQuad quad, int argb) {
         int a = (argb >>> 24) & 0xFF;
         int r = (argb >>> 16) & 0xFF;
         int g = (argb >>> 8) & 0xFF;
         int b = argb & 0xFF;
         Matrix4f mat = pose.pose();
 
-        for (BakedQuad quad : quads) {
-            for (int i = 0; i < 4; i++) {
-                Vector3fc pos = quad.position(i);
-                consumer.addVertex(mat, pos.x(), pos.y(), pos.z()).setColor(r, g, b, a);
-            }
+        for (int i = 0; i < 4; i++) {
+            Vector3fc pos = quad.position(i);
+            long uv = quad.packedUV(i);
+            consumer.addVertex(mat, pos.x(), pos.y(), pos.z())
+                    .setUv(UVPair.unpackU(uv), UVPair.unpackV(uv))
+                    .setColor(r, g, b, a);
         }
     }
 }

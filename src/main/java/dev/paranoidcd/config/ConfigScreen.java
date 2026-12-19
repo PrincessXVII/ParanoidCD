@@ -13,6 +13,7 @@ public class ConfigScreen extends Screen {
     private final Screen parent;
     private EditBox nameFilterBox;
     private EditBox chatRegexBox;
+    private Button clearLearnedBtn;
 
     public ConfigScreen(Screen parent) {
         super(Component.literal("ParanoidCD"));
@@ -26,7 +27,7 @@ public class ConfigScreen extends Screen {
         int gap = 10;
         int leftX = this.width / 2 - colW - gap / 2;
         int rightX = this.width / 2 + gap / 2;
-        int y = 32;
+        int y = 28;
         int step = 24;
 
         addRenderableWidget(CycleButton.onOffBuilder(cfg.enabled)
@@ -47,8 +48,9 @@ public class ConfigScreen extends Screen {
 
         addRenderableWidget(CycleButton.onOffBuilder(cfg.renderInWorld)
                 .create(leftX, y, colW, 20, Component.literal("Ground / Frames"), (btn, val) -> cfg.renderInWorld = val));
-        addRenderableWidget(CycleButton.onOffBuilder(cfg.customModelOnly)
-                .create(rightX, y, colW, 20, Component.literal("Custom Models"), (btn, val) -> cfg.customModelOnly = val));
+        addRenderableWidget(CycleButton.<Config.DetectionMode>builder(m -> Component.literal(m.label), cfg.detectionMode)
+                .withValues(Config.DetectionMode.values())
+                .create(rightX, y, colW, 20, Component.literal("Mode"), (btn, val) -> cfg.detectionMode = val));
         y += step;
 
         addRenderableWidget(CycleButton.onOffBuilder(cfg.detectVanillaCooldown)
@@ -73,15 +75,25 @@ public class ConfigScreen extends Screen {
         chatRegexBox.setResponder(v -> cfg.chatRegex = v);
         addRenderableWidget(chatRegexBox);
 
+        clearLearnedBtn = addRenderableWidget(Button.builder(
+                        Component.literal("Clear Learned (" + cfg.learnedWeapons.size() + ")"),
+                        btn -> {
+                            cfg.learnedWeapons.clear();
+                            Config.save();
+                            btn.setMessage(Component.literal("Clear Learned (0)"));
+                        })
+                .bounds(leftX, this.height - 28, colW, 20)
+                .build());
+
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, btn -> onClose())
-                .bounds(this.width / 2 - 100, this.height - 28, 200, 20)
+                .bounds(rightX, this.height - 28, colW, 20)
                 .build());
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 10, 0xFFFFFFFF);
 
         if (nameFilterBox != null) {
             graphics.drawString(this.font, "Name / Lore Filter:", nameFilterBox.getX(), nameFilterBox.getY() - 10, 0xFFA0A0A0);

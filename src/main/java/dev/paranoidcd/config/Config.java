@@ -7,8 +7,22 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public class Config {
+    public enum DetectionMode {
+        SMART("Smart"),
+        LEARNED("Learned"),
+        ALL_CUSTOM("All Custom");
+
+        public final String label;
+
+        DetectionMode(String label) {
+            this.label = label;
+        }
+    }
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("paranoidcd.json");
 
@@ -23,9 +37,10 @@ public class Config {
     public boolean renderInWorld = true;
     public boolean detectVanillaCooldown = true;
     public boolean detectChatCooldown = true;
-    public boolean customModelOnly = true;
+    public DetectionMode detectionMode = DetectionMode.SMART;
     public String nameFilter = "";
     public String chatRegex = "";
+    public Set<String> learnedWeapons = new LinkedHashSet<>();
 
     public static void load() {
         if (Files.exists(PATH)) {
@@ -53,10 +68,19 @@ public class Config {
         }
     }
 
+    public static void learnWeapon(String key) {
+        if (key == null || key.isEmpty()) return;
+        if (INSTANCE.learnedWeapons.add(key)) {
+            save();
+        }
+    }
+
     private void clamp() {
         cooldownOpacity = Math.max(0.0f, Math.min(1.0f, cooldownOpacity));
         readyOpacity = Math.max(0.0f, Math.min(1.0f, readyOpacity));
+        if (detectionMode == null) detectionMode = DetectionMode.SMART;
         if (nameFilter == null) nameFilter = "";
         if (chatRegex == null) chatRegex = "";
+        if (learnedWeapons == null) learnedWeapons = new LinkedHashSet<>();
     }
 }

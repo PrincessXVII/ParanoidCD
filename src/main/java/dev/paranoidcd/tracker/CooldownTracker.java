@@ -37,7 +37,8 @@ public final class CooldownTracker {
     }
 
     public static void noteWeaponUse(ItemStack stack) {
-        if (!WeaponDetector.isTrackedWeapon(stack)) return;
+        if (stack == null || stack.isEmpty()) return;
+        if (!WeaponDetector.hasCustomModel(stack) && !WeaponDetector.isTrackedWeapon(stack)) return;
         String key = WeaponDetector.getWeaponKey(stack);
         lastUsedKey = key;
         lastUsedAtMs = System.currentTimeMillis();
@@ -65,6 +66,7 @@ public final class CooldownTracker {
         if (targetKey == null) return;
 
         CHAT_COOLDOWNS.put(targetKey, System.currentTimeMillis() + durationMs);
+        Config.learnWeapon(targetKey);
     }
 
     public static boolean isOnCooldown(ItemStack stack) {
@@ -74,6 +76,9 @@ public final class CooldownTracker {
         if (cfg.detectVanillaCooldown) {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player != null && player.getCooldowns().isOnCooldown(stack)) {
+                if (WeaponDetector.hasCustomModel(stack)) {
+                    Config.learnWeapon(WeaponDetector.getWeaponKey(stack));
+                }
                 return true;
             }
         }

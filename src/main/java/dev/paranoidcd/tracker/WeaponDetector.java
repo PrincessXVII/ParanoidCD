@@ -5,14 +5,22 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 public final class WeaponDetector {
+    private static final Pattern LEGENDARY_HINTS = Pattern.compile(
+            "(легендар|мифич|артефакт|способност|перезаряд|кулдаун|\\bкд\\b|активац|пкм|шифт|legendary|mythic|relic|ability|cooldown|\\bcd\\b|active\\s+skill)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
     private WeaponDetector() {
     }
 
@@ -22,18 +30,69 @@ public final class WeaponDetector {
         }
 
         Config cfg = Config.INSTANCE;
-        boolean customModel = hasCustomModel(stack);
-        String filter = cfg.nameFilter.trim();
-
-        if (!filter.isEmpty()) {
-            boolean nameMatch = matchesFilter(stack, filter);
-            if (cfg.customModelOnly) {
-                return customModel || nameMatch;
-            }
-            return nameMatch;
+        String key = getWeaponKey(stack);
+        if (cfg.learnedWeapons.contains(key)) {
+            return true;
         }
 
-        return cfg.customModelOnly && customModel;
+        String filter = cfg.nameFilter.trim();
+        if (!filter.isEmpty() && matchesFilter(stack, filter)) {
+            return true;
+        }
+
+        return switch (cfg.detectionMode) {
+            case LEARNED -> false;
+            case ALL_CUSTOM -> hasCustomModel(stack) && !isWearableOnly(stack);
+            case SMART -> isSmartLegendary(stack);
+        };
+    }
+
+    private static boolean isSmartLegendary(ItemStack stack) {
+        if (!hasCustomModel(stack)) {
+            return false;
+        }
+        if (isWearableOnly(stack)) {
+            return false;
+        }
+        if (stack.has(DataComponents.USE_COOLDOWN)) {
+            return true;
+        }
+        if (stack.has(DataComponents.WEAPON)
+                || stack.has(DataComponents.PIERCING_WEAPON)
+                || stack.has(DataComponents.KINETIC_WEAPON)) {
+            return true;
+        }
+        ItemAttributeModifiers attrs = stack.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        if (attrs != null) {
+            for (ItemAttributeModifiers.Entry entry : attrs.modifiers()) {
+                if (entry.attribute().equals(Attributes.ATTACK_DAMAGE)) {
+                    return true;
+                }
+            }
+        }
+        return hasLegendaryText(stack);
+    }
+
+    private static boolean isWearableOnly(ItemStack stack) {
+        return stack.has(DataComponents.EQUIPPABLE)
+                && !stack.has(DataComponents.WEAPON)
+                && !stack.has(DataComponents.USE_COOLDOWN);
+    }
+
+    private static boolean hasLegendaryText(ItemStack stack) {
+        String name = stripFormatting(stack.getHoverName().getString());
+        if (LEGENDARY_HINTS.matcher(name).find()) {
+            return true;
+        }
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore != null) {
+            for (Component line : lore.lines()) {
+                if (LEGENDARY_HINTS.matcher(stripFormatting(line.getString())).find()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static boolean hasCustomModel(ItemStack stack) {

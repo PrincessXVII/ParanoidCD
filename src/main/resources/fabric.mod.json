@@ -4,6 +4,7 @@
   "version": "${version}",
   "name": "ParanoidCD",
   "description": "3D cooldown overlay for custom weapons",
+  "icon": "assets/paranoidcd/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [

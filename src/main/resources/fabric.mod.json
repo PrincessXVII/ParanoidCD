@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "paranoidcd",
+  "version": "${version}",
+  "name": "ParanoidCD",
+  "description": "3D cooldown overlay for custom weapons",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.paranoidcd.ParanoidCD"
+    ],
+    "modmenu": [
+      "dev.paranoidcd.config.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "paranoidcd.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

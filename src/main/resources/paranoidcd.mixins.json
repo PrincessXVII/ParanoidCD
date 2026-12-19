@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "dev.paranoidcd.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ItemModelResolverMixin",
+    "ItemStackRenderStateMixin",
+    "SubmitNodeCollectionMixin",
+    "ItemFeatureRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

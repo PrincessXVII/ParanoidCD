@@ -11,18 +11,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 public class Config {
-    public enum DetectionMode {
-        SMART("Smart"),
-        LEARNED("Learned"),
-        ALL_CUSTOM("All Custom");
-
-        public final String label;
-
-        DetectionMode(String label) {
-            this.label = label;
-        }
-    }
-
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("paranoidcd.json");
 
@@ -37,11 +25,9 @@ public class Config {
     public boolean renderInWorld = true;
     public boolean detectVanillaCooldown = true;
     public boolean detectChatCooldown = true;
-    public DetectionMode detectionMode = DetectionMode.SMART;
     public String nameFilter = "";
     public String chatRegex = "";
     public Set<String> learnedWeapons = new LinkedHashSet<>();
-    public Set<String> ignoredWeapons = new LinkedHashSet<>();
 
     public static void load() {
         if (Files.exists(PATH)) {
@@ -71,34 +57,30 @@ public class Config {
 
     public static void learnWeapon(String key) {
         if (key == null || key.isEmpty()) return;
-        if (INSTANCE.ignoredWeapons.contains(key)) return;
         if (INSTANCE.learnedWeapons.add(key)) {
             save();
         }
     }
 
-    public static boolean toggleHeldWeapon(String key, boolean currentlyTracked) {
+    public static boolean toggleLearned(String key) {
         if (key == null || key.isEmpty()) return false;
-        if (currentlyTracked) {
+        boolean added;
+        if (INSTANCE.learnedWeapons.contains(key)) {
             INSTANCE.learnedWeapons.remove(key);
-            INSTANCE.ignoredWeapons.add(key);
-            save();
-            return false;
+            added = false;
         } else {
-            INSTANCE.ignoredWeapons.remove(key);
             INSTANCE.learnedWeapons.add(key);
-            save();
-            return true;
+            added = true;
         }
+        save();
+        return added;
     }
 
     private void clamp() {
         cooldownOpacity = Math.max(0.0f, Math.min(1.0f, cooldownOpacity));
         readyOpacity = Math.max(0.0f, Math.min(1.0f, readyOpacity));
-        if (detectionMode == null) detectionMode = DetectionMode.SMART;
         if (nameFilter == null) nameFilter = "";
         if (chatRegex == null) chatRegex = "";
         if (learnedWeapons == null) learnedWeapons = new LinkedHashSet<>();
-        if (ignoredWeapons == null) ignoredWeapons = new LinkedHashSet<>();
     }
 }

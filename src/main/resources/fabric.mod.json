@@ -13,14 +13,13 @@
       "dev.paranoidcd.config.ModMenuIntegration"
     ]
   },
+  "accessWidener": "paranoidcd.accesswidener",
   "mixins": [
     "paranoidcd.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.11",
-    "java": ">=21",
-    "fabric-api": "*"
+    "java": ">=21"
   },
   "suggests": {
     "modmenu": "*"

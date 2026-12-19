@@ -3,10 +3,13 @@
   "package": "dev.paranoidcd.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ChatListenerMixin",
+    "ItemFeatureRendererMixin",
     "ItemModelResolverMixin",
     "ItemStackRenderStateMixin",
-    "SubmitNodeCollectionMixin",
-    "ItemFeatureRendererMixin"
+    "MinecraftMixin",
+    "MultiPlayerGameModeMixin",
+    "SubmitNodeCollectionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

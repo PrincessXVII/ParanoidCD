@@ -13,13 +13,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MaceItem;
-import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -27,7 +25,12 @@ import java.util.regex.Pattern;
 
 public final class WeaponDetector {
     private static final Pattern LEGENDARY_HINTS = Pattern.compile(
-            "(легендар|мифич|эпич|уникальн|артефакт|способност|навык|скилл|ульт|перезаряд|кулдаун|\\bкд\\b|активац|пкм|лкм|шифт|урон|атак|маги|посох|клинок|коса|молот|копь|legendary|mythic|epic|unique|relic|ability|skill|cooldown|\\bcd\\b|damage|weapon|staff|blade|scythe|hammer|right-?click|left-?click)",
+            "(легендар|мифич|артефакт|способност|навык|скилл|ульт|перезаряд|кулдаун|\\bкд\\b|урон|атак|посох|клинок|коса|молот|копь|legendary|mythic|relic|ability|skill|cooldown|\\bcd\\b|damage|weapon|staff|blade|scythe|hammer)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern MENU_BLACKLIST = Pattern.compile(
+            "(меню|лобби|магазин|донат|профиль|настройк|скрыть\\s+игрок|показать\\s+игрок|выбор\\s+режим|выбор\\s+сервер|навигатор|телепорт|кейс|косметик|menu|lobby|shop|store|profile|settings|hide\\s+players|show\\s+players|selector|cosmetic)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
@@ -64,7 +67,7 @@ public final class WeaponDetector {
         if (!hasCustomModel(stack)) {
             return false;
         }
-        if (isWearableOnly(stack)) {
+        if (isWearableOnly(stack) || isMenuOrLobbyItem(stack)) {
             return false;
         }
         if (stack.has(DataComponents.USE_COOLDOWN)
@@ -101,18 +104,26 @@ public final class WeaponDetector {
             }
         }
 
-        ItemEnchantments ench = stack.get(DataComponents.ENCHANTMENTS);
-        if (ench != null && !ench.isEmpty()) {
-            return true;
-        }
-
-        Rarity rarity = stack.get(DataComponents.RARITY);
-        Rarity defaultRarity = item.components().get(DataComponents.RARITY);
-        if (rarity != null && !Objects.equals(rarity, defaultRarity) && (rarity == Rarity.RARE || rarity == Rarity.EPIC)) {
-            return true;
-        }
-
         return hasLegendaryText(stack);
+    }
+
+    private static boolean isMenuOrLobbyItem(ItemStack stack) {
+        if (stack.has(DataComponents.WEAPON) || stack.has(DataComponents.USE_COOLDOWN)) {
+            return false;
+        }
+        String name = stripFormatting(stack.getHoverName().getString());
+        if (MENU_BLACKLIST.matcher(name).find()) {
+            return true;
+        }
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore != null) {
+            for (Component line : lore.lines()) {
+                if (MENU_BLACKLIST.matcher(stripFormatting(line.getString())).find()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isWearableOnly(ItemStack stack) {

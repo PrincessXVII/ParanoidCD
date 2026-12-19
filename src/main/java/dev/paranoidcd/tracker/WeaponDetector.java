@@ -6,10 +6,20 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -17,7 +27,7 @@ import java.util.regex.Pattern;
 
 public final class WeaponDetector {
     private static final Pattern LEGENDARY_HINTS = Pattern.compile(
-            "(легендар|мифич|артефакт|способност|перезаряд|кулдаун|\\bкд\\b|активац|пкм|шифт|legendary|mythic|relic|ability|cooldown|\\bcd\\b|active\\s+skill)",
+            "(легендар|мифич|эпич|уникальн|артефакт|способност|навык|скилл|ульт|перезаряд|кулдаун|\\bкд\\b|активац|пкм|лкм|шифт|урон|атак|маги|посох|клинок|коса|молот|копь|legendary|mythic|epic|unique|relic|ability|skill|cooldown|\\bcd\\b|damage|weapon|staff|blade|scythe|hammer|right-?click|left-?click)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
@@ -31,6 +41,9 @@ public final class WeaponDetector {
 
         Config cfg = Config.INSTANCE;
         String key = getWeaponKey(stack);
+        if (cfg.ignoredWeapons.contains(key)) {
+            return false;
+        }
         if (cfg.learnedWeapons.contains(key)) {
             return true;
         }
@@ -54,29 +67,70 @@ public final class WeaponDetector {
         if (isWearableOnly(stack)) {
             return false;
         }
-        if (stack.has(DataComponents.USE_COOLDOWN)) {
+        if (stack.has(DataComponents.USE_COOLDOWN)
+                || stack.has(DataComponents.WEAPON)
+                || stack.has(DataComponents.PIERCING_WEAPON)
+                || stack.has(DataComponents.KINETIC_WEAPON)
+                || stack.has(DataComponents.UNBREAKABLE)
+                || stack.has(DataComponents.MAX_DAMAGE)) {
             return true;
         }
-        if (stack.has(DataComponents.WEAPON)
-                || stack.has(DataComponents.PIERCING_WEAPON)
-                || stack.has(DataComponents.KINETIC_WEAPON)) {
+
+        Item item = stack.getItem();
+        if (item instanceof BowItem
+                || item instanceof CrossbowItem
+                || item instanceof TridentItem
+                || item instanceof MaceItem
+                || item instanceof ShieldItem
+                || item instanceof FishingRodItem
+                || item == Items.CARROT_ON_A_STICK
+                || item == Items.WARPED_FUNGUS_ON_A_STICK
+                || item == Items.GOAT_HORN
+                || item == Items.BLAZE_ROD
+                || item == Items.BREEZE_ROD) {
             return true;
+        }
+
+        ItemAttributeModifiers attrs = stack.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        if (attrs != null) {
+            for (ItemAttributeModifiers.Entry entry : attrs.modifiers()) {
+                if (entry.attribute().equals(Attributes.ATTACK_DAMAGE)
+                        || entry.attribute().equals(Attributes.ATTACK_SPEED)) {
+                    return true;
+                }
+            }
+        }
+
+        ItemEnchantments ench = stack.get(DataComponents.ENCHANTMENTS);
+        if (ench != null && !ench.isEmpty()) {
+            return true;
+        }
+
+        Rarity rarity = stack.get(DataComponents.RARITY);
+        Rarity defaultRarity = item.components().get(DataComponents.RARITY);
+        if (rarity != null && !Objects.equals(rarity, defaultRarity) && (rarity == Rarity.RARE || rarity == Rarity.EPIC)) {
+            return true;
+        }
+
+        return hasLegendaryText(stack);
+    }
+
+    private static boolean isWearableOnly(ItemStack stack) {
+        if (!stack.has(DataComponents.EQUIPPABLE)) {
+            return false;
+        }
+        if (stack.has(DataComponents.WEAPON) || stack.has(DataComponents.USE_COOLDOWN)) {
+            return false;
         }
         ItemAttributeModifiers attrs = stack.get(DataComponents.ATTRIBUTE_MODIFIERS);
         if (attrs != null) {
             for (ItemAttributeModifiers.Entry entry : attrs.modifiers()) {
                 if (entry.attribute().equals(Attributes.ATTACK_DAMAGE)) {
-                    return true;
+                    return false;
                 }
             }
         }
-        return hasLegendaryText(stack);
-    }
-
-    private static boolean isWearableOnly(ItemStack stack) {
-        return stack.has(DataComponents.EQUIPPABLE)
-                && !stack.has(DataComponents.WEAPON)
-                && !stack.has(DataComponents.USE_COOLDOWN);
+        return true;
     }
 
     private static boolean hasLegendaryText(ItemStack stack) {

@@ -41,6 +41,7 @@ public class Config {
     public String nameFilter = "";
     public String chatRegex = "";
     public Set<String> learnedWeapons = new LinkedHashSet<>();
+    public Set<String> ignoredWeapons = new LinkedHashSet<>();
 
     public static void load() {
         if (Files.exists(PATH)) {
@@ -70,8 +71,24 @@ public class Config {
 
     public static void learnWeapon(String key) {
         if (key == null || key.isEmpty()) return;
+        if (INSTANCE.ignoredWeapons.contains(key)) return;
         if (INSTANCE.learnedWeapons.add(key)) {
             save();
+        }
+    }
+
+    public static boolean toggleHeldWeapon(String key, boolean currentlyTracked) {
+        if (key == null || key.isEmpty()) return false;
+        if (currentlyTracked) {
+            INSTANCE.learnedWeapons.remove(key);
+            INSTANCE.ignoredWeapons.add(key);
+            save();
+            return false;
+        } else {
+            INSTANCE.ignoredWeapons.remove(key);
+            INSTANCE.learnedWeapons.add(key);
+            save();
+            return true;
         }
     }
 
@@ -82,5 +99,6 @@ public class Config {
         if (nameFilter == null) nameFilter = "";
         if (chatRegex == null) chatRegex = "";
         if (learnedWeapons == null) learnedWeapons = new LinkedHashSet<>();
+        if (ignoredWeapons == null) ignoredWeapons = new LinkedHashSet<>();
     }
 }

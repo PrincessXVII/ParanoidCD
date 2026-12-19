@@ -1,5 +1,7 @@
 package dev.paranoidcd.config;
 
+import dev.paranoidcd.tracker.WeaponDetector;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
@@ -8,6 +10,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 public class ConfigScreen extends Screen {
     private final Screen parent;
@@ -74,13 +77,33 @@ public class ConfigScreen extends Screen {
         chatRegexBox.setHint(Component.literal("Custom chat regex with 1st group = seconds (optional)"));
         chatRegexBox.setResponder(v -> cfg.chatRegex = v);
         addRenderableWidget(chatRegexBox);
+        y += step + 4;
+
+        ItemStack held = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getMainHandItem() : ItemStack.EMPTY;
+        boolean hasHeld = !held.isEmpty();
+        boolean heldTracked = hasHeld && WeaponDetector.isTrackedWeapon(held);
+        Button toggleHeldBtn = addRenderableWidget(Button.builder(
+                        Component.literal(!hasHeld ? "Held Item: None" : (heldTracked ? "Held: Tracked (Ignore)" : "Held: Ignored (Add)")),
+                        btn -> {
+                            ItemStack cur = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getMainHandItem() : ItemStack.EMPTY;
+                            if (cur.isEmpty()) return;
+                            boolean now = Config.toggleHeldWeapon(WeaponDetector.getWeaponKey(cur), WeaponDetector.isTrackedWeapon(cur));
+                            btn.setMessage(Component.literal(now ? "Held: Tracked (Ignore)" : "Held: Ignored (Add)"));
+                            if (clearLearnedBtn != null) {
+                                clearLearnedBtn.setMessage(Component.literal("Reset Lists (" + (cfg.learnedWeapons.size() + cfg.ignoredWeapons.size()) + ")"));
+                            }
+                        })
+                .bounds(leftX, y, fullW, 20)
+                .build());
+        toggleHeldBtn.active = hasHeld;
 
         clearLearnedBtn = addRenderableWidget(Button.builder(
-                        Component.literal("Clear Learned (" + cfg.learnedWeapons.size() + ")"),
+                        Component.literal("Reset Lists (" + (cfg.learnedWeapons.size() + cfg.ignoredWeapons.size()) + ")"),
                         btn -> {
                             cfg.learnedWeapons.clear();
+                            cfg.ignoredWeapons.clear();
                             Config.save();
-                            btn.setMessage(Component.literal("Clear Learned (0)"));
+                            btn.setMessage(Component.literal("Reset Lists (0)"));
                         })
                 .bounds(leftX, this.height - 28, colW, 20)
                 .build());

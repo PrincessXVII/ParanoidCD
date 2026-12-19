@@ -18,17 +18,20 @@ public final class CooldownTracker {
     private static volatile String lastUsedKey = null;
     private static volatile long lastUsedAtMs = 0L;
 
-    private static final long USE_WINDOW_MS = 3500L;
+    private static final long USE_WINDOW_MS = 1200L;
 
     private static final Pattern KEYWORDS = Pattern.compile(
-            "(кд|кулдаун|перезаряд|перезагруз|подожд|осталось|восстанов|доступн|нельзя\\s+использовать|через\\s+\\d|cooldown|recharge|ready\\s+in|wait\\s+\\d|remaining|left\\b|\\bcd\\b)",
+            "(кд|кулдаун|перезаряд|перезагруз|восстанов|осталось|нельзя\\s+использовать|доступно?\\s+через|подождите?\\s+\\d|через\\s+\\d|cooldown|recharge|ready\\s+in|wait\\s+\\d|remaining|\\bcd\\b)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
     private static final Pattern MM_SS = Pattern.compile("(?<!\\d)(\\d{1,2}):(\\d{2})(?!\\d)");
     private static final Pattern MIN_SEC = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(?:мин(?:ут[ыа]?)?|м|min(?:ute)?s?|m)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:сек(?:унд[ыа]?)?|с|sec(?:ond)?s?|s)?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern SEC_ONLY = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(?:сек(?:унд[ыа]?)?|с\\b|sec(?:ond)?s?|s\\b)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern MIN_ONLY = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(?:мин(?:ут[ыа]?)?|м\\b|min(?:ute)?s?|m\\b)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern PLAYER_CHAT = Pattern.compile("^<[^>]{1,32}>\\s");
+    private static final Pattern PLAYER_CHAT = Pattern.compile(
+            "^(?:<[^>]{1,32}>\\s|\\[(?:G|L|Г|Л|ЛС|PM|MSG|CHAT|ЧАТ)\\]|[^\\n]{1,40}\\s[»>]\\s)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
 
     private static String cachedRegexSrc = "";
     private static Pattern cachedRegex = null;
@@ -59,13 +62,22 @@ public final class CooldownTracker {
         String text = WeaponDetector.stripFormatting(rawText).trim();
         if (text.isEmpty()) return;
 
+        long now = System.currentTimeMillis();
+        boolean customRegexActive = !Config.INSTANCE.chatRegex.trim().isEmpty();
+        boolean recentlyUsed = lastUsedKey != null && (now - lastUsedAtMs) <= USE_WINDOW_MS;
+        String nameMatch = findMentionedWeaponKey(text);
+
+        if (!customRegexActive && !recentlyUsed && nameMatch == null) {
+            return;
+        }
+
         long durationMs = parseDurationMs(text);
         if (durationMs <= 0L) return;
 
-        String targetKey = resolveTargetKey(text);
+        String targetKey = nameMatch != null ? nameMatch : (recentlyUsed ? lastUsedKey : null);
         if (targetKey == null) return;
 
-        CHAT_COOLDOWNS.put(targetKey, System.currentTimeMillis() + durationMs);
+        CHAT_COOLDOWNS.put(targetKey, now + durationMs);
         Config.learnWeapon(targetKey);
     }
 
@@ -121,40 +133,18 @@ public final class CooldownTracker {
         lastUsedAtMs = 0L;
     }
 
-    private static String resolveTargetKey(String cleanText) {
+    private static String findMentionedWeaponKey(String cleanText) {
         String lower = cleanText.toLowerCase(Locale.ROOT);
-
-        String bestNameMatch = null;
+        String bestKey = null;
         int bestLen = 0;
         for (Map.Entry<String, String> entry : NAME_TO_KEY.entrySet()) {
             String name = entry.getKey();
             if (name.length() > bestLen && lower.contains(name)) {
                 bestLen = name.length();
-                bestNameMatch = entry.getValue();
+                bestKey = entry.getValue();
             }
         }
-        if (bestNameMatch != null) {
-            return bestNameMatch;
-        }
-
-        long now = System.currentTimeMillis();
-        if (lastUsedKey != null && (now - lastUsedAtMs) <= USE_WINDOW_MS) {
-            return lastUsedKey;
-        }
-
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null) {
-            ItemStack main = player.getMainHandItem();
-            if (WeaponDetector.isTrackedWeapon(main)) {
-                return WeaponDetector.getWeaponKey(main);
-            }
-            ItemStack off = player.getOffhandItem();
-            if (WeaponDetector.isTrackedWeapon(off)) {
-                return WeaponDetector.getWeaponKey(off);
-            }
-        }
-
-        return null;
+        return bestKey;
     }
 
     static long parseDurationMs(String cleanText) {
